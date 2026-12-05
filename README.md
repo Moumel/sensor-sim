@@ -14,7 +14,7 @@ A small C11 command-line project that simulates temperature and pressure reading
 make
 ./sensor_sim          # generate 15 readings by default
 ./sensor_sim 5        # generate 5 readings
-make test             # run ring-buffer unit tests
+make test             # run all unit tests
 ```
 
 The ring buffer has 10 slots. If more than 10 samples are generated, the application removes the oldest sample before inserting the new one. The final output therefore contains the newest 10 readings, in chronological order.
@@ -31,8 +31,9 @@ src/
   sensor.c               Simulated sensor and bit operations
   ring_buffer.c          Circular-buffer implementation
   formatter.c            Output formatting
- tests/
+tests/
   test_ring_buffer.c     Ring-buffer unit tests
+  test_sensor.c          Sensor status-flag unit tests
 Makefile
 README.md
 ```
@@ -53,7 +54,10 @@ Setting a flag uses OR (`status | mask`). Clearing a flag uses AND with the inve
 
 ## Unit tests
 
-`make test` checks empty-buffer behavior, FIFO order, rejection when full, and wraparound after the read/write indices reach the end of the array.
+Run `make test` to execute both test suites:
+
+- `test_ring_buffer.c`: checks empty-buffer behavior, FIFO order, rejection when full, and wraparound.
+- `test_sensor.c`: checks setting and clearing status flags and null-pointer handling.
 
 ## GDB exercise: locate the deliberate crash
 
@@ -63,17 +67,23 @@ Build with debug symbols (already enabled by `-g`) and run:
 
 ```sh
 gdb ./sensor_sim
+(gdb) set pagination off
+(gdb) break formatter_debug_crash
 (gdb) run --crash-demo
-(gdb) backtrace
-(gdb) frame 0
-(gdb) list
+(gdb) next
 (gdb) print missing_value
+(gdb) backtrace
+(gdb) list
 ```
 
 GDB should stop at the invalid write in `formatter_debug_crash`, and `backtrace` should show the call chain through `main`. The local pointer `missing_value` is null. The root cause is using a pointer that does not refer to a valid object. A real fix is to remove this debug-only path or validate the pointer before dereferencing it. Do not invoke `--crash-demo` in normal use.
 
-## Exit-test practice
+## Technical Concepts Demonstrated
 
-1. **Explain pointers in two minutes:** a pointer stores an address; `&object` obtains an object's address; `*pointer` accesses the object at that address. Explain why functions can use pointers to modify caller-owned data, and why null or dangling pointers must not be dereferenced.
-2. **Flip one bit:** to set bit `n`, use `value |= (uint8_t)(1u << n)`. To clear it, use `value &= (uint8_t)~(1u << n)`. To toggle it, use `value ^= (uint8_t)(1u << n)`. These preserve every other bit.
-3. **Debug the crash:** run the isolated crash path under GDB and use `backtrace`, `frame`, `list`, and `print` to identify the invalid pointer and source line.
+- C11 programming and modular source organization
+- Fixed-capacity ring buffers and FIFO data handling
+- Bitwise operations for packed sensor status flags
+- Basic null-pointer validation
+- Unit testing with assertions
+- Debugging segmentation faults using GDB
+- Build automation with GNU Make
